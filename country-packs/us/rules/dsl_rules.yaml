@@ -1,0 +1,235 @@
+# USA Healthcare Fraud Detection Rules
+# HIPAA, Medicare, and Medicaid compliance rules
+
+---
+# Medicare/Medicaid Billing Fraud
+rule_id: US.MEDICARE.FRAUD.001
+country: US
+line_of_business: "Medical"
+name: "Medicare Billing Fraud Detection"
+description: "Detects fraudulent billing patterns under Medicare/Medicaid programs"
+
+when:
+  country: US
+  line_of_business: "Medical"
+
+if:
+  any:
+    - condition: "billing_for_services_not_rendered"
+    - condition: "upcoding_services_beyond_medical_necessity"
+    - condition: "duplicate_claim_submission"
+    - condition: "kickback_scheme_detected"
+
+then:
+  action: "HOLD_PREPAY"
+  reason: "Potential Medicare/Medicaid fraud detected"
+  priority: "CRITICAL"
+  
+attach:
+  features: 
+    - "billing_pattern_anomaly_score"
+    - "service_medical_necessity_score"
+    - "provider_history_compliance"
+    
+  ml_thresholds:
+    tabtransformer_score: ">= 0.85"
+    xgboost_score: ">= 0.80"
+
+explain:
+  template: "Medicare fraud indicators: billing pattern {billing_pattern_anomaly_score}, medical necessity {service_medical_necessity_score}, provider compliance {provider_history_compliance}."
+  
+regulatory_citations:
+  - "Social Security Act, Section 1842"
+  - "Medicare Program Integrity Manual"
+  - "False Claims Act, 31 U.S.C. § 3729"
+
+---
+# Prescription Opioid Fraud Detection
+rule_id: US.PHARMACY.OPIOID.001
+country: US
+line_of_business: "Pharmacy"
+name: "Opioid Prescription Fraud Detection"
+description: "Identifies suspicious opioid prescribing and dispensing patterns"
+
+when:
+  country: US
+  line_of_business: "Pharmacy"
+
+if:
+  any:
+    - condition: "high_quantity_opoid_prescriptions"
+    - condition: "doctor_shopping_detected"
+    - condition: "pharmacy_hopping_pattern"
+    - condition: "early_refill_requests"
+
+then:
+  action: "HOLD_PREPAY"
+  reason: "Suspicious opioid prescription pattern detected"
+  priority: "CRITICAL"
+
+attach:
+  features:
+    - "morphine_milligram_equivalent_daily"
+    - "multiple_provider_count"
+    - "pharmacy_diversity_score"
+    - "refill_frequency_anomaly"
+
+explain:
+  template: "Opioid fraud risk: MME {morphine_milligram_equivalent_daily}, providers {multiple_provider_count}, pharmacy diversity {pharmacy_diversity_score}."
+
+regulatory_citations:
+  - "Controlled Substances Act, 21 U.S.C. § 841"
+  - "DEA Diversion Control Program"
+  - "CDC Opioid Prescribing Guidelines"
+
+---
+# Durable Medical Equipment (DME) Fraud
+rule_id: US.DME.FRAUD.001
+country: US
+line_of_business: "DME"
+name: "Durable Medical Equipment Fraud Detection"
+description: "Detects fraudulent DME billing and unnecessary equipment provision"
+
+when:
+  country: US
+line_of_business: "DME"
+
+if:
+  all:
+    - condition: "dme_billing_volume_anomaly"
+    - condition: "patient_equipment_necessity_mismatch"
+    - condition: "supplier_patient_distance_impractical"
+
+then:
+  action: "HOLD_PREPAY"
+  reason: "Potential DME fraud detected"
+  priority: "HIGH"
+
+attach:
+  features:
+    - "dme_billing_frequency_zscore"
+    - "equipment_utilization_rate"
+    - "supplier_patient_distance_km"
+
+explain:
+  template: "DME fraud indicators: billing frequency {dme_billing_frequency_zscore}σ, utilization {equipment_utilization_rate}%, distance {supplier_patient_distance_km}km."
+
+regulatory_citations:
+  - "Medicare DMEPOS Supplier Manual"
+  - "Social Security Act, Section 1834"
+  - "Anti-Kickback Statute, 42 U.S.C. § 1320a-7b"
+
+---
+# Laboratory Testing Fraud
+rule_id: US.LAB.FRAUD.001
+country: US
+line_of_business: "Laboratory"
+name: "Laboratory Testing Fraud Detection"
+description: "Identifies unnecessary and fraudulent laboratory testing"
+
+when:
+  country: US
+line_of_business: "Laboratory"
+
+if:
+  any:
+    - condition: "excessive_lab_test_panel_billing"
+    - condition: "medically_unnecessary_genetic_testing"
+    - condition: "kickback_arrangement_with_referring_physicians"
+    - condition: "billing_for_cancelled_tests"
+
+then:
+  action: "HOLD_PREPAY"
+  reason: "Laboratory fraud pattern detected"
+  priority: "HIGH"
+
+attach:
+  features:
+    - "test_panel_complexity_score"
+    - "genetic_testing_necessity_score"
+    - "referral_pattern_anomaly"
+    - "cancellation_rate_percentage"
+
+explain:
+  template: "Lab fraud indicators: panel complexity {test_panel_complexity_score}, genetic testing necessity {genetic_testing_necessity_score}, referral anomaly {referral_pattern_anomaly}."
+
+regulatory_citations:
+  - "Clinical Laboratory Improvement Amendments (CLIA)"
+  - "Medicare Laboratory Manual"
+  - "Stark Law, 42 U.S.C. § 1395nn"
+
+---
+# Home Health Care Fraud
+rule_id: US.HOMEHEALTH.FRAUD.001
+country: US
+line_of_business: "Home Health"
+name: "Home Health Care Fraud Detection"
+description: "Detects fraudulent home health agency billing practices"
+
+when:
+  country: US
+line_of_business: "Home Health"
+
+if:
+  all:
+    - condition: "patient_homebound_status_mismatch"
+    - condition: "therapy_visit_billing_excessive"
+    - condition: "agency_patient_ratio_anomaly"
+
+then:
+  action: "HOLD_PREPAY"
+  reason: "Home health fraud suspected"
+  priority: "HIGH"
+
+attach:
+  features:
+    - "homebound_compliance_score"
+    - "therapy_visit_frequency_zscore"
+    - "agency_caseload_deviation"
+
+explain:
+  template: "Home health fraud: homebound compliance {homebound_compliance_score}, therapy frequency {therapy_visit_frequency_zscore}σ, caseload deviation {agency_caseload_deviation}."
+
+regulatory_citations:
+  - "Medicare Home Health Agency Manual"
+  - "Social Security Act, Section 1861"
+  - "Home Health Conditions of Participation"
+
+---
+# Mental Health Billing Fraud
+rule_id: US.MENTALHEALTH.FRAUD.001
+country: US
+line_of_business: "Mental Health"
+name: "Mental Health Service Fraud Detection"
+description: "Identifies fraudulent mental health service billing"
+
+when:
+  country: US
+line_of_business: "Mental Health"
+
+if:
+  any:
+    - condition: "excessive_therapy_session_billing"
+    - condition: "group_therapy_billed_as_individual"
+    - condition: "unlicensed_provider_billing"
+    - condition: "patient_no_show_billing"
+
+then:
+  action: "HOLD_PREPAY"
+  reason: "Mental health billing fraud detected"
+  priority: "MEDIUM"
+
+attach:
+  features:
+    - "session_frequency_anomaly"
+    - "billing_code_mismatch_score"
+    - "provider_license_verification"
+    - "attendance_record_discrepancy"
+
+explain:
+  template: "Mental health fraud: session frequency {session_frequency_anomaly}, code mismatch {billing_code_mismatch_score}, license status {provider_license_verification}."
+
+regulatory_citations:
+  - "Medicare Mental Health Manual"
+  - "State Licensing Board Regulations"
+  - "CPT Code Guidelines"

@@ -1,0 +1,172 @@
+# UK Dental Unbundling Rule
+rule_id: UK.DENTAL.UNBUNDLE.001
+country: UK
+line_of_business: "Dental"
+name: "Dental Service Unbundling Detection"
+description: "Detects when providers bundle separate dental services into individual claims to maximize reimbursement"
+
+when:
+  country: UK
+  line_of_business: "Dental"
+
+if:
+  all:
+    - condition: "procedure_code_in ['SCALE_POLISH', 'XRAY', 'EXTRACTION', 'FILLING']"
+    - condition: "claim_frequency_per_provider > percentile(95, 30)"
+    - condition: "average_claim_amount > fee_schedule_lookup(procedure_code).p95"
+    - condition: "patient_travel_distance_km > 100 for > 25% of claims"
+
+then:
+  action: "HOLD_PREPAY"
+  reason: "Unbundling & improbable travel pattern"
+  priority: "HIGH"
+  
+attach:
+  features: 
+    - "provider_daily_volume_z"
+    - "pairwise_code_mutual_info"
+    - "patient_travel_p95"
+    
+  ml_thresholds:
+    tabtransformer_score: ">= 0.78"
+    gnn_ring_score: ">= 0.65"
+
+explain:
+  template: "Provider volume at {provider_daily_volume_z}σ; code-pair MI {pairwise_code_mutual_info}; travel p95 {patient_travel_p95}km."
+  
+regulatory_citations:
+  - "NHS Regulations 2009, Schedule 1, Part 2"
+  - "Dental Contract Regulations 2006"
+
+---
+# UK Prescription Duplicate Detection
+rule_id: UK.PHARMACY.DUPLICATE.001
+country: UK
+line_of_business: "Pharmacy"
+name: "Duplicate Prescription Detection"
+description: "Identifies duplicate prescriptions for the same medication within a short time period"
+
+when:
+  country: UK
+  line_of_business: "Pharmacy"
+
+if:
+  any:
+    - condition: "same_medication_duplicate_within_days(7)"
+    - condition: "same_patient_multiple_pharmacies(3, 30)"
+    - condition: "controlled_substance_early_refill"
+
+then:
+  action: "HOLD_PREPAY"
+  reason: "Duplicate prescription pattern detected"
+  priority: "MEDIUM"
+
+attach:
+  features:
+    - "prescription_time_gap_days"
+    - "pharmacy_hopping_score"
+    - "medication_risk_category"
+
+explain:
+  template: "Duplicate prescription detected: {prescription_time_gap_days} days between fills; {pharmacy_hopping_score} pharmacy hopping score."
+
+regulatory_citations:
+  - "Medicines Act 1968"
+  - "Misuse of Drugs Regulations 2001"
+
+---
+# UK Provider Volume Anomaly
+rule_id: UK.PROVIDER.VOLUME.001
+country: UK
+line_of_business: "General"
+name: "Provider Billing Volume Anomaly"
+description: "Detects unusual increases in provider billing volume"
+
+when:
+  country: UK
+
+if:
+  all:
+    - condition: "daily_claim_volume > historical_average * 3"
+    - condition: "volume_increase_duration >= 5"
+    - condition: "new_patient_ratio < 0.2"
+
+then:
+  action: "HOLD_PREPAY"
+  reason: "Unusual billing volume increase"
+  priority: "HIGH"
+
+attach:
+  features:
+    - "volume_increase_ratio"
+    - "duration_days"
+    - "new_patient_percentage"
+
+explain:
+  template: "Provider volume increased {volume_increase_ratio}x over {duration_days} days with {new_patient_percentage}% new patients."
+
+---
+# UK Geographic Impossibility
+rule_id: UK.GEO.IMPOSSIBLE.001
+country: UK
+line_of_business: "General"
+name: "Geographic Impossibility Detection"
+description: "Detects claims that are geographically impossible based on travel time"
+
+when:
+  country: UK
+
+if:
+  any:
+    - condition: "travel_speed_kmh > 800"  # Faster than commercial flight
+    - condition: "simultaneous_claims_different_locations"
+    - condition: "cross_country_travel_same_day"
+
+then:
+  action: "HOLD_PREPAY"
+  reason: "Geographic impossibility detected"
+  priority: "CRITICAL"
+
+attach:
+  features:
+    - "calculated_travel_speed"
+    - "distance_between_claims_km"
+    - "time_between_claims_minutes"
+
+explain:
+  template: "Geographic impossibility: {calculated_travel_speed}km/h travel speed required between locations {distance_between_claims_km}km apart."
+
+---
+# UK Upcoding Detection
+rule_id: UK.UPCODING.001
+country: UK
+line_of_business: "General"
+name: "Service Upcoding Detection"
+description: "Detects when providers bill for more expensive services than actually provided"
+
+when:
+  country: UK
+
+if:
+  all:
+    - condition: "procedure_code_upgrade_detected"
+    - condition: "documentation_complexity_mismatch"
+    - condition: "historical_billing_pattern_deviation > 2sd"
+
+then:
+  action: "HOLD_PREPAY"
+  reason: "Potential upcoding detected"
+  priority: "HIGH"
+
+attach:
+  features:
+    - "code_upgrade_score"
+    - "documentation_mismatch_score"
+    - "billing_deviation_zscore"
+
+explain:
+  template: "Upcoding suspected: code upgrade score {code_upgrade_score}, documentation mismatch {documentation_mismatch_score}."
+
+regulatory_citations:
+  - "NHS Counter Fraud Authority guidelines"
+  - "CQC Compliance requirements"
